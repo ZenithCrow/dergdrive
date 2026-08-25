@@ -14,3 +14,5 @@ pub const NameHashAlgo = struct {
     pub const digest_length = 8;
     pub const Algo = std.crypto.hash.blake2.Blake2b128;
 };
+
+pub const auth_token_len = 16;

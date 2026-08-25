@@ -49,6 +49,7 @@ pub const proto = struct {
         pub const VersionChunk = @import("proto/sync/VersionChunk.zig");
         pub const MsgChunkSnake = @import("proto/sync/MsgChunkSnake.zig");
         pub const KeyXchgChunk = @import("proto/sync/KeyXchgChunk.zig");
+        pub const AuthTokenChunk = @import("proto/sync/AuthTokenChunk.zig");
         pub const templates = struct {
             pub const UnitAbortMsg = @import("proto/sync/templates/UnitAbortMsg.zig");
             pub const TransmitChunkMsg = @import("proto/sync/templates/TransmitChunkMsg.zig");

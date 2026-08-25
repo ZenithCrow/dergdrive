@@ -56,10 +56,12 @@ pub inline fn updateSizeHeader(self: SyncMessage) Chunk.ReadError!void {
     self.writeSize(try self.dataSize());
 }
 
+/// makes sure the iterator sees the whole message buffer when enumerating its length
 pub inline fn containMsgInSizeHeader(self: SyncMessage) void {
     self.writeSize(@as(header.DataLenT, @truncate(self.msg_buf.len)) - header.header_size);
 }
 
+/// set the message chunk header title and compute the total size of the message including header and data
 pub fn updateHeader(self: SyncMessage) Chunk.ReadError!void {
     std.mem.copyForwards(u8, self.msg_buf[0..header.header_title_size], header_title);
     try self.updateSizeHeader();

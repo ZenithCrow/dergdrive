@@ -1,5 +1,6 @@
 const std = @import("std");
 
+const AuthTokenChunk = @import("AuthTokenChunk.zig");
 const BreakChunk = @import("BreakChunk.zig");
 const DestChunk = @import("DestChunk.zig");
 const EncryptedPayloadChunk = @import("EncryptedPayloadChunk.zig");
@@ -38,6 +39,7 @@ pub const ChunkType = enum {
     encrypted_payload,
     key_xchg,
     version,
+    auth_token,
 
     pub const Error = error{
         UnknownChunkType,
@@ -58,6 +60,7 @@ pub const ChunkType = enum {
             packedString(EncryptedPayloadChunk.header_title.*) => .encrypted_payload,
             packedString(KeyXchgChunk.header_title.*) => .key_xchg,
             packedString(VersionChunk.header_title.*) => .version,
+            packedString(AuthTokenChunk.header_title.*) => .auth_token,
             else => Error.UnknownChunkType,
         };
     }

@@ -14,7 +14,8 @@ const RequestStorage = @This();
 const log = std.log.scoped(.@"client/rxtx/RequestStorage");
 
 pub const AddWaitQueryVecError = error{QueueFull};
-pub const WaitForError = error{SubsystemFail} || AddWaitQueryVecError || std.Io.Cancelable;
+pub const WaitForIdxError = error{SubsystemFail} || std.Io.Cancelable;
+pub const WaitForError = WaitForIdxError || AddWaitQueryVecError;
 
 pub const Query = union(RequestChunk.RequestType) {
     vol_add,
@@ -72,6 +73,7 @@ pub const HeadlessResponse = union(Chunk.ChunkType) {
     encrypted_payload,
     key_xchg: sync.KeyXchgChunk,
     version: sync.VersionChunk,
+    auth_token: sync.AuthTokenChunk,
 };
 
 pub const Request = struct {
@@ -192,8 +194,9 @@ pub fn waitForIdx(self: *RequestStorage, wqv_idx: usize, io: std.Io, out_state_c
 
 pub fn waitFor(self: *RequestStorage, wqv: *WaitQueryVec, io: std.Io, out_state_changes: *usize) WaitForError!void {
     const idx = try self.addWaitQueryVec(wqv, io);
+    defer self.removeWaitQueryVec(idx, io);
+
     try self.waitForIdx(idx, io, out_state_changes);
-    self.removeWaitQueryVec(idx, io);
 }
 
 pub fn broadcastSubsystemFail(self: *RequestStorage, io: std.Io) void {

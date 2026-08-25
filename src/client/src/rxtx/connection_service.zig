@@ -14,15 +14,22 @@ const SignAlgo = crypt.SignAlgo;
 const command_exec_root = dergdrive.cli.command_exec;
 const glob_options = dergdrive.cli.options;
 const port_opt = glob_options.port;
+const SecAuth = dergdrive.SecAuth;
 
+const PrioReqService = @import("PrioReqService.zig");
 const RequestReceiver = @import("RequestReceiver.zig");
+const RequestSender = @import("RequestSender.zig");
 const RequestStorage = @import("RequestStorage.zig");
+const SecureSessionReqService = @import("SecureSessionReqService.zig");
 
-pub const QueryServerPublicSignKeyError = error{
+pub const AnalyzeSubsystemFailureError = error{
     ConnectionResetByServer,
     StreamReadFailed,
-    ServerPublicSignKeyNonCanonical,
-} || std.Io.Cancelable || std.Io.ConcurrentError || std.mem.Allocator.Error || RequestStorage.AddWaitQueryVecError || RequestStorage.WaitForError;
+    StreamWriteFailed,
+} || std.Io.Cancelable;
+pub const QueryServerPublicSignKeyError = error{ServerPublicSignKeyNonCanonical} || AnalyzeSubsystemFailureError || std.Io.Cancelable || std.Io.ConcurrentError || std.mem.Allocator.Error || RequestStorage.AddWaitQueryVecError || RequestStorage.WaitForError;
+
+pub const WaitForSecureSessionError = RequestStorage.WaitForError || std.Io.Cancelable;
 
 const ResolveError = net.HostName.ValidateError || net.HostName.LookupError || std.Io.Cancelable;
 
@@ -127,6 +134,54 @@ pub fn connect(conn_details: ConnectionDetails, io: std.Io) !Connection {
     };
 }
 
+pub fn analyzeSubsystemFailure(req_rec: ?*RequestReceiver, net_r: ?net.Stream.Reader, req_send: ?*RequestSender, net_w: ?net.Stream.Writer, io: std.Io) AnalyzeSubsystemFailureError {
+    const conn_reset_server_msg = "Server unexpectedly closed the connection.";
+
+    if (req_rec) |rr| {
+        rr.error_lock.lockUncancelable(io);
+        defer rr.error_lock.unlock(io);
+
+        switch (rr.err.?) {
+            RequestReceiver.SubsysError.Canceled => |e| return e,
+            RequestReceiver.SubsysError.EndOfStream => {
+                log.err(conn_reset_server_msg, .{});
+                return AnalyzeSubsystemFailureError.ConnectionResetByServer;
+            },
+            RequestReceiver.SubsysError.ReadFailed => switch (net_r.?.err.?) {
+                Stream.Reader.Error.ConnectionResetByPeer => {
+                    log.err(conn_reset_server_msg, .{});
+                    return AnalyzeSubsystemFailureError.ConnectionResetByServer;
+                },
+                else => |re| {
+                    log.err("Failed to read data from server due to error: {t}.", .{re});
+                    return AnalyzeSubsystemFailureError.StreamReadFailed;
+                },
+            },
+        }
+    }
+
+    if (req_send) |rs| {
+        rs.error_lock.lockUncancelable(io);
+        defer rs.error_lock.unlock(io);
+
+        switch (rs.err.?) {
+            RequestSender.SubsysError.Canceled => |e| return e,
+            RequestSender.SubsysError.WriteFailed => switch (net_w.?.err.?) {
+                Stream.Writer.Error.ConnectionResetByPeer => {
+                    log.err(conn_reset_server_msg, .{});
+                    return AnalyzeSubsystemFailureError.ConnectionResetByServer;
+                },
+                else => |we| {
+                    log.err("Failed to send data to server due to error: {t}.", .{we});
+                    return AnalyzeSubsystemFailureError.StreamWriteFailed;
+                },
+            },
+        }
+    }
+
+    unreachable;
+}
+
 pub fn queryServerPublicSignKey(conn: Connection, gpa: std.mem.Allocator, io: std.Io) QueryServerPublicSignKeyError!SignAlgo.PublicKey {
     var req_stor: RequestStorage = .init;
     defer req_stor.deinit(gpa);
@@ -148,31 +203,9 @@ pub fn queryServerPublicSignKey(conn: Connection, gpa: std.mem.Allocator, io: st
     var wqv: RequestStorage.WaitQueryVec = .{ .vec = &q_vec };
 
     var state_changes: usize = undefined;
-    req_stor.waitFor(&wqv, io, &state_changes) catch |err| switch (err) {
-        RequestStorage.WaitForError.SubsystemFail => {
-            req_rec.error_lock.lockUncancelable(io);
-            defer req_rec.error_lock.unlock(io);
-
-            const conn_reset_server_msg = "Server unexpectedly closed the connection.";
-            switch (req_rec.err.?) {
-                RequestReceiver.SubsysError.Canceled => |e| return e,
-                RequestReceiver.SubsysError.EndOfStream => {
-                    log.err(conn_reset_server_msg, .{});
-                    return QueryServerPublicSignKeyError.ConnectionResetByServer;
-                },
-                RequestReceiver.SubsysError.ReadFailed => switch (net_r.err.?) {
-                    Stream.Reader.Error.ConnectionResetByPeer => {
-                        log.err(conn_reset_server_msg, .{});
-                        return QueryServerPublicSignKeyError.ConnectionResetByServer;
-                    },
-                    else => |re| {
-                        log.err("Failed to read data from server due to error: {t}.", .{re});
-                        return QueryServerPublicSignKeyError.StreamReadFailed;
-                    },
-                },
-            }
-        },
-        else => return err,
+    req_stor.waitFor(&wqv, io, &state_changes) catch |err| return switch (err) {
+        RequestStorage.WaitForError.SubsystemFail => analyzeSubsystemFailure(&req_rec, net_r, null, null, io),
+        else => |e| e,
     };
 
     std.debug.assert(state_changes == 1);

@@ -42,6 +42,7 @@ pub const rxtx = struct {
     pub const RequestStorage = @import("rxtx/RequestStorage.zig");
     pub const pipe_adapter = @import("rxtx/pipe_adapter.zig");
     pub const PrioReqService = @import("rxtx/PrioReqService.zig");
+    pub const SecureSessionReqService = @import("rxtx/SecureSessionReqService.zig");
 };
 
 test {

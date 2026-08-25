@@ -1,9 +1,11 @@
 const std = @import("std");
 
 const dergdrive = @import("dergdrive");
+const crypt = dergdrive.crypt;
 
 const BreakChunk = @import("BreakChunk.zig");
 const Chunk = @import("Chunk.zig");
+const EncryptedPayloadChunk = @import("EncryptedPayloadChunk.zig");
 const header = @import("header.zig");
 const KeyXchgChunk = @import("KeyXchgChunk.zig");
 const SyncMessage = @import("SyncMessage.zig");
@@ -12,6 +14,7 @@ const VersionChunk = @import("VersionChunk.zig");
 const MsgChunkSnake = @This();
 
 pub const Error = error{SeeErrorDescription} || Chunk.CreateError;
+pub const EncryptedPayloadError = Chunk.CreateError || error{CalledOnError};
 
 msg: SyncMessage,
 data_buf_pos: usize = 0,
@@ -24,6 +27,11 @@ pub fn fromBuf(buf: []u8) MsgChunkSnake {
 
 fn advanceChunk(self: *MsgChunkSnake, comptime ChunkT: type) void {
     self.data_buf_pos += header.header_size + ChunkT.content_size;
+}
+
+fn advanceChunkWithPayload(self: *MsgChunkSnake, comptime ChunkT: type, payload_len: usize) void {
+    self.advanceChunk(ChunkT);
+    self.data_buf_pos += payload_len;
 }
 
 fn remainingBuf(self: MsgChunkSnake) []u8 {
@@ -64,6 +72,25 @@ pub fn keyxchg(
         kxchg_c.write();
 
         self.advanceChunk(KeyXchgChunk);
+    }
+
+    return self;
+}
+
+/// creates the needed chunks and finalizes the message, returning the payload buffer which can still be written to
+pub fn encryptedPayload(self: *MsgChunkSnake, payload_raw: []const u8, key: [crypt.AesAlgo.key_length]u8, io: std.Io) *MsgChunkSnake {
+    if (self.err == null) {
+        var enc_c = Chunk.createChunk(EncryptedPayloadChunk, self.remainingBuf()) catch |err| {
+            self.err = err;
+            return self;
+        };
+
+        io.random(&enc_c.nonce);
+        const buf = enc_c.claim(payload_raw.len);
+        crypt.AesAlgo.encrypt(buf, &enc_c.auth_tag, payload_raw, &enc_c.nonce, enc_c.nonce, key);
+        enc_c.write();
+
+        self.advanceChunkWithPayload(EncryptedPayloadChunk, buf.len);
     }
 
     return self;

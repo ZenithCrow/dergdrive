@@ -1,6 +1,7 @@
 const std = @import("std");
 
 const dergdrive = @import("dergdrive");
+const SecAuth = dergdrive.SecAuth;
 const sync = dergdrive.proto.sync;
 const MultipleDestsChunkMsg = sync.templates.MultipleDestChunksMsg;
 const TransactionAbortMsg = sync.templates.TransactionAbortMsg;
@@ -12,6 +13,8 @@ const MsgChunkSnake = sync.MsgChunkSnake;
 const ChunkBuffer = @import("ChunkBuffer.zig");
 const RequestChunkBuffer = @import("RequestChunkBuffer.zig");
 const RequestSender = @import("RequestSender.zig");
+const RequestStorage = @import("RequestStorage.zig");
+const SecureSessionReqService = @import("SecureSessionReqService.zig");
 
 const PrioReqService = @This();
 
