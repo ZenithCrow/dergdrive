@@ -58,8 +58,7 @@ fn runPing(args: []const []const u8, emap: *std.process.Environ.Map, gpa: std.me
 
     var r_buf: [64]u8 = undefined;
     var stdin_r = std.Io.File.stdin().readerStreaming(io, &r_buf);
-    var dw: std.Io.Writer.Discarding = .init(&.{});
-    _ = try stdin_r.interface.streamDelimiter(&dw.writer, '\n');
+    _ = try stdin_r.interface.discardDelimiterExclusive('\n');
 
     log.info("server shut down", .{});
 }
