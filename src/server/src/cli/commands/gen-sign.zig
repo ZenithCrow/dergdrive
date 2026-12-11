@@ -102,5 +102,5 @@ fn genSign(args: []const []const u8, emap: *std.process.Environ.Map, gpa: std.me
         return error.WritePrivSignKeyFailed;
     };
 
-    log.info("Successfully written sign key pair.", .{});
+    log.info("Successfully written sign key pair to '{f}' and '{f}'.", .{ ctx.conf.public_sign_key, ctx.conf.private_sign_key });
 }
