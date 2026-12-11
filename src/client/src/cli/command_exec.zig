@@ -28,7 +28,7 @@ pub const command_list: []const Command = &(.{
     @"ls-include_cmd".command,
     @"probe-host_cmd".command,
     @"add-host".command,
-} ++ if (builtin.mode == .Debug) .{
+} ++ if (builtin.mode == .debug) .{
     @"test-sync_cmd".command,
     @"test-pipe_cmd".command,
 } else .{});

@@ -116,12 +116,12 @@ pub fn readChunk(buffer: []u8) ReadError!Chunk {
 fn validateChunkType(comptime ChunkT: type) void {
     comptime switch (@typeInfo(ChunkT)) {
         .@"struct" => |struc| {
-            for (struc.decls) |decl| {
-                if (std.mem.eql(u8, decl.name, "content_size"))
+            for (struc.decl_names) |decl| {
+                if (std.mem.eql(u8, decl, "content_size"))
                     break;
             } else @compileError("struct " ++ @typeName(ChunkT) ++ " is missing content_size declaration");
-            for (struc.decls) |decl| {
-                if (std.mem.eql(u8, decl.name, "header_title"))
+            for (struc.decl_names) |decl| {
+                if (std.mem.eql(u8, decl, "header_title"))
                     break;
             } else @compileError("struct " ++ @typeName(ChunkT) ++ " is missing header_title declaration");
         },

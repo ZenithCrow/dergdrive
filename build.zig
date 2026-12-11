@@ -67,9 +67,7 @@ pub fn build(b: *std.Build) void {
 
     run_cmd.step.dependOn(b.getInstallStep());
 
-    if (b.args) |args| {
-        run_cmd.addArgs(args);
-    }
+    run_cmd.addPassthruArgs();
 
     const mod_tests = b.addTest(.{
         .root_module = mod,
@@ -96,7 +94,7 @@ fn getVersionStr(b: *std.Build) []const u8 {
     var code: u8 = undefined;
     const git_describe_untrimmed = b.runAllowFail(&[_][]const u8{
         "git",
-        "-C", b.build_root.path orelse ".", // affects the --git-dir argument
+        "-C", b.root.root_dir.path orelse ".", // affects the --git-dir argument
         "--git-dir", ".git", // affected by the -C argument
         "describe", "--match",    "*.*.*", //
         "--tags",   "--abbrev=8",
